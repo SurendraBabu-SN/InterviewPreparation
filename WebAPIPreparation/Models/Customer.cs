@@ -22,17 +22,23 @@ public partial class Customer
 }
 
 
-public record CustomerResponse(int Id, string CustomerName, string? City, string? State, string? Country);
+
+public record CustomerResponse(
+    int Id, string CustomerName, string? Address, string? Pincode,
+    string? City, string? State, string? Country);
 
 public record CreateCustomerRequest(
-    [Range(1, int.MaxValue)] int Id,
     [Required, StringLength(100)] string CustomerName,
+    string? Address,
+    [StringLength(10)] string? Pincode,
     [StringLength(50)] string? City,
     [StringLength(100)] string? State,
     [StringLength(100)] string? Country);
 
 public record UpdateCustomerRequest(
     [Required, StringLength(100)] string CustomerName,
+    string? Address,
+    [StringLength(10)] string? Pincode,
     [StringLength(50)] string? City,
     [StringLength(100)] string? State,
     [StringLength(100)] string? Country);

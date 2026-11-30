@@ -1,14 +1,16 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
 using WebAPIPreparation.Auth;
+using WebAPIPreparation.Messaging;
+using WebAPIPreparation.Messaging.Consumers;
 using WebAPIPreparation.Models;
 using WebAPIPreparation.Services;
 using WebAPIPreparation.Utility;
-using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -107,7 +109,22 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 builder.Services.AddProblemDetails();                              // ← add this
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IOrderService, OrderService>();
 
+// ---- RabbitMQ: one connection, one publisher, one duplicate list for the whole app ----
+builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
+builder.Services.AddSingleton<RabbitMqConnection>();
+builder.Services.AddSingleton<EventPublisher>();
+builder.Services.AddSingleton<ProcessedMessages>();
+
+// ---- The five consumers run inside the API process as background services ----
+builder.Services.AddHostedService<InventoryConsumer>();
+builder.Services.AddHostedService<PaymentConsumer>();
+builder.Services.AddHostedService<BillingConsumer>();
+builder.Services.AddHostedService<PackingConsumer>();
+builder.Services.AddHostedService<OrderStatusConsumer>();
 
 
 var app = builder.Build();
@@ -120,10 +137,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseExceptionHandler();
 app.UseHttpsRedirection();
 app.UseAuthentication();  // must come before UseAuthorization
 app.UseAuthorization();
-app.UseExceptionHandler();
 
 app.MapControllers();
 
